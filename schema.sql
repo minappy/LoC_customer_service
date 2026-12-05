@@ -1,0 +1,3 @@
+-- Схема БД проекта LoC_customer_service
+-- Ответственный: <ur name>, ветка feature/database
+-- Здесь будут CREATE TABLE для: employees, tickets, comments
