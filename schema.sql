@@ -1,3 +1,4 @@
+\encoding UTF8
 -- =====================================================================
 --  Love of Cooking — служба поддержки. Схема базы данных loc_support
 --  Участник 1 (БД): ветка feature/database
@@ -30,7 +31,8 @@ CREATE TABLE tickets (
     id          SERIAL PRIMARY KEY,
     author      TEXT        NOT NULL,
     subject     TEXT        NOT NULL,
-    description TEXT        NOT NULL,   -- описание нельзя пропускать
+    description TEXT        NOT NULL
+                CHECK (length(trim(description)) > 0),  -- описание обязательно
     category    TEXT        NOT NULL
                 CHECK (category IN ('меню', 'доставка', 'оплата', 'приложение', 'другое')),
     status      TEXT        NOT NULL DEFAULT 'новое'
