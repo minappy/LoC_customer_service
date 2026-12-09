@@ -1,14 +1,13 @@
 """Модели предметной области, константы и исключения.
 Общий модуль: его импортируют database, service, file_manager и menu_ui.
+Ответсвенный: Акконен Елена
 """
 
 # Допустимые значения (единый источник для всех модулей)
 STATUSES = ("новое", "в работе", "ожидает ответа", "закрыто")
 CATEGORIES = ("меню", "доставка", "оплата", "приложение", "другое")
 
-# ---------------------------------------------------------------------
 #  Исключения
-# ---------------------------------------------------------------------
 class ValidationError(Exception):
     """Неверные данные (пустое описание, неверный статус и т.п.)."""
 
@@ -21,12 +20,9 @@ class RecordNotFoundError(Exception):
 class FileFormatError(Exception):
     """Файл повреждён или имеет неверный формат."""
 
-# ---------------------------------------------------------------------
 #  Модели
-# ---------------------------------------------------------------------
 class Ticket:
     """Обращение в службу поддержки."""
-
     def __init__(self, author, subject, description, category,
                  status="новое", assignee_id=None, id=None, created_at=None):
         self.id = id
@@ -58,7 +54,6 @@ class Ticket:
 
 class Employee:
     """Сотрудник поддержки."""
-
     def __init__(self, name, id=None, created_at=None):
         self.id = id
         self.name = name
@@ -69,7 +64,6 @@ class Employee:
 
 class Comment:
     """Комментарий к обращению."""
-
     def __init__(self, ticket_id, employee_id, text, id=None, created_at=None):
         self.id = id
         self.ticket_id = ticket_id

@@ -1,19 +1,5 @@
 """Модуль работы с базой данных PostgreSQL.
-
-Подключение через psycopg2, параметры берутся из .env (python-dotenv).
-Все SQL-запросы только параметризованные (%s), без f-строк.
-
-Что возвращают методы:
-    get_ticket / get_tickets  -> объекты Ticket (modules.models)
-    get_employee(s)           -> словари {"id", "name", "created_at"}
-    get_comments              -> словари с полем employee_name
-    count_by_status           -> словарь {статус: количество}
-
-Соглашение: в get_tickets значение assignee_id=0 означает
-"обращения без ответственного" (в БД там NULL).
-
-Исключения (из models.py): ValidationError, DatabaseError,
-RecordNotFoundError.
+Ответственный: Канашина Ксения, ветка feature/database
 """
 
 import os
@@ -39,9 +25,7 @@ class Database:
     def __init__(self):
         self.connection = None
 
-    # ------------------------------------------------------------------
     #  Подключение и служебные методы
-    # ------------------------------------------------------------------
     def connect(self):
         """Устанавливает соединение с БД. При недоступности бросает DatabaseError."""
         try:
@@ -78,7 +62,6 @@ class Database:
 
     def _run(self, query, params=(), fetch=None, write=False):
         """Выполняет параметризованный запрос.
-
         fetch: None - ничего не возвращать, "one" - одна строка, "all" - все.
         write: True - после запроса сделать commit.
         При ошибке делает rollback и бросает DatabaseError.
@@ -117,9 +100,8 @@ class Database:
                 f"Недопустимая категория '{ticket.category}'. "
                 f"Допустимые: {', '.join(CATEGORIES)}."
             )
-    # ------------------------------------------------------------------
+
     #  CRUD по обращениям (tickets)
-    # ------------------------------------------------------------------
     def add_ticket(self, ticket):
         """Добавляет обращение (объект Ticket). Возвращает id новой записи."""
         self._validate_ticket(ticket)
@@ -154,7 +136,6 @@ class Database:
 
     def get_tickets(self, status=None, category=None, assignee_id=None):
         """Возвращает список Ticket. Фильтры можно комбинировать.
-
         assignee_id=0 означает "без ответственного" (assignee_id IS NULL).
         """
         query = "SELECT * FROM tickets WHERE 1 = 1"
@@ -181,7 +162,6 @@ class Database:
 
     def update_ticket(self, ticket):
         """Обновляет обращение по ticket.id. Если записи нет - RecordNotFoundError.
-
         Обновляются: subject, description, category, status, assignee_id.
         """
         self._validate_ticket(ticket)
@@ -209,9 +189,7 @@ class Database:
         self.get_ticket(ticket_id)  # если нет - RecordNotFoundError
         self._run("DELETE FROM tickets WHERE id = %s", (ticket_id,), write=True)
 
-    # ------------------------------------------------------------------
     #  Сотрудники
-    # ------------------------------------------------------------------
     def add_employee(self, name):
         """Добавляет сотрудника и возвращает его id."""
         if not name or not str(name).strip():
@@ -238,9 +216,7 @@ class Database:
             raise RecordNotFoundError(f"Сотрудник с id {employee_id} не найден.")
         return dict(row)
 
-    # ------------------------------------------------------------------
     #  Комментарии
-    # ------------------------------------------------------------------
     def add_comment(self, ticket_id, employee_id, text):
         """Добавляет комментарий. Возвращает id комментария."""
         if not text or not str(text).strip():
@@ -275,9 +251,7 @@ class Database:
         )
         return [dict(r) for r in rows]
 
-    # ------------------------------------------------------------------
     #  Статистика
-    # ------------------------------------------------------------------
     def count_by_status(self):
         """Возвращает {статус: количество}. Для пустых статусов - 0."""
         rows = self._run(

@@ -1,32 +1,21 @@
 \encoding UTF8
--- =====================================================================
 --  Love of Cooking — служба поддержки. Схема базы данных loc_support
---  Участник 1 (БД): ветка feature/database
---
---  Применение:  psql -U postgres -d loc_support -f schema.sql
--- =====================================================================
+--  Ответственный: Канашина Ксения, ветка feature/database
 
--- Чтобы скрипт можно было безопасно запускать повторно, удаляем таблицы,
--- если они уже существуют. Порядок важен: сначала зависимые (comments),
--- затем tickets, затем employees.
+
 DROP TABLE IF EXISTS comments;
 DROP TABLE IF EXISTS tickets;
 DROP TABLE IF EXISTS employees;
 
--- ---------------------------------------------------------------------
 --  Справочник сотрудников службы поддержки
--- ---------------------------------------------------------------------
 CREATE TABLE employees (
     id         SERIAL PRIMARY KEY,
     name       TEXT        NOT NULL,
     created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- ---------------------------------------------------------------------
+
 --  Обращения (тикеты)
---  author      — автор обращения (учётная запись клиента в приложении)
---  assignee_id — ответственный сотрудник (внешний ключ на employees)
--- ---------------------------------------------------------------------
 CREATE TABLE tickets (
     id          SERIAL PRIMARY KEY,
     author      TEXT        NOT NULL,
@@ -41,9 +30,7 @@ CREATE TABLE tickets (
     assignee_id INTEGER     REFERENCES employees(id) ON DELETE SET NULL
 );
 
--- ---------------------------------------------------------------------
 --  Комментарии к обращению
--- ---------------------------------------------------------------------
 CREATE TABLE comments (
     id          SERIAL PRIMARY KEY,
     ticket_id   INTEGER    NOT NULL REFERENCES tickets(id)    ON DELETE CASCADE,
@@ -52,18 +39,13 @@ CREATE TABLE comments (
     created_at  TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- Индексы на поля, по которым чаще всего фильтруются обращения
--- и удаляются записи (FOREIGN KEY + WHERE по ним).
 CREATE INDEX idx_tickets_status     ON tickets (status);
 CREATE INDEX idx_tickets_category   ON tickets (category);
 CREATE INDEX idx_tickets_assignee   ON tickets (assignee_id);
 CREATE INDEX idx_comments_ticket    ON comments (ticket_id);
 CREATE INDEX idx_comments_employee  ON comments (employee_id);
 
--- =====================================================================
 --  Тестовые данные
--- =====================================================================
-
 INSERT INTO employees (name) VALUES
     ('Иван Петров'),
     ('Мария Смирнова'),

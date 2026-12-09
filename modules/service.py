@@ -1,9 +1,5 @@
 """Бизнес-логика службы поддержки Love of Cooking.
-
-Сервис проверяет данные и правила (обязательное описание, допустимые
-переходы статусов), а хранение делегирует классу Database.
-Ошибки данных: ValidationError; отсутствие записей: RecordNotFoundError
-(его бросает Database).
+Ответственный: Алферова Евгения, ветка feature/service.
 """
 
 from typing import Optional
@@ -11,8 +7,6 @@ from modules.models import CATEGORIES, STATUSES, Ticket, ValidationError
 
 class TicketService:
     """Бизнес-логика работы с обращениями."""
-
-    # Допустимые переходы статусов. Из "закрыто" выхода нет.
     STATUS_TRANSITIONS = {
         "новое": ["в работе"],
         "в работе": ["ожидает ответа", "закрыто"],
@@ -23,9 +17,7 @@ class TicketService:
     def __init__(self, db):
         self.db = db
 
-    # ------------------------------------------------------------------
     #  Внутренние проверки
-    # ------------------------------------------------------------------
     @staticmethod
     def _require_text(value, message: str) -> str:
         """Возвращает строку без пробелов по краям или бросает ValidationError."""
@@ -57,9 +49,7 @@ class TicketService:
                 f"нельзя перевести в '{new}'."
             )
 
-    # ------------------------------------------------------------------
     #  Обращения
-    # ------------------------------------------------------------------
     def create_ticket(self, author: str, subject: str,
                       description: str, category: str) -> int:
         """Проверяет поля и создаёт обращение со статусом 'новое'. Возвращает id."""
@@ -105,8 +95,7 @@ class TicketService:
                      category: Optional[str] = None,
                      assignee_id: Optional[int] = None) -> list:
         """Возвращает обращения с фильтрами.
-
-        assignee_id=0 означает "без ответственного".
+        assignee_id=0 означает "без ответственого".
         """
         if status is not None:
             self._require_status(status)
@@ -118,7 +107,6 @@ class TicketService:
 
     def update_ticket(self, ticket: Ticket) -> None:
         """Проверяет поля и обновляет обращение.
-
         Если статус изменился, проверяется допустимость перехода.
         """
         ticket.author = self._require_text(
@@ -143,9 +131,7 @@ class TicketService:
         """Удаляет обращение. Если его нет, Database бросит RecordNotFoundError."""
         self.db.delete_ticket(ticket_id)
 
-    # ------------------------------------------------------------------
     #  Статистика
-    # ------------------------------------------------------------------
     def status_stats(self) -> dict:
         """Возвращает {статус: количество} для всех 4 статусов (0, если пусто)."""
         raw_stats = self.db.count_by_status()
