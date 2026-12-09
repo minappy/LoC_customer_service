@@ -33,7 +33,7 @@ class ConsoleUI:
 
     @staticmethod
     def _input_int(prompt: str, allow_empty: bool = False):
-        """Запрашивает целое положительное число (или None, если разрешён пустой ввод)."""
+        """Запрашивает целое неотрицательное число (или None, если разрешён пустой ввод)."""
         while True:
             raw = input(prompt).strip()
             if allow_empty and raw == "":
@@ -43,8 +43,8 @@ class ConsoleUI:
             print("Ошибка: введите корректное целое число.")
 
     @staticmethod
-    def _input_choice(prompt: str, options: tuple | list, allow_empty: bool = False):
-        """Позволяет выбрать значение из пронумерованного списка или ввести текстом."""
+    def _input_choice(prompt: str, options, allow_empty: bool = False):
+        """Выбор значения из пронумерованного списка или ввод названия текстом."""
         options_list = list(options)
         for idx, option in enumerate(options_list, start=1):
             print(f"  {idx}. {option}")
@@ -62,11 +62,16 @@ class ConsoleUI:
                     return option
             print("Ошибка: выберите номер из списка или введите точное название.")
 
+    @staticmethod
+    def _confirm(prompt: str) -> bool:
+        answer = input(prompt).strip().lower()
+        return answer in ("д", "да", "y", "yes")
+
     # ------------------------------------------------------------------
     #  Вспомогательный вывод
     # ------------------------------------------------------------------
     def _print_employees(self) -> None:
-        """Выводит список сотрудников (если метод доступен в БД)."""
+        """Выводит список сотрудников."""
         db = getattr(self.service, "db", None)
         if db is not None and hasattr(db, "get_employees"):
             employees = db.get_employees()
@@ -74,18 +79,17 @@ class ConsoleUI:
                 print("\nДоступные сотрудники:")
                 for emp in employees:
                     print(f"  ID {emp['id']}: {emp['name']}")
-                return
-        print("\nПодсказка по ID сотрудников: 1 — Иван Петров, 2 — Мария Смирнова, 3 — Сергей Волков.")
 
     @staticmethod
     def _print_tickets(tickets: list) -> None:
-        """Красиво печатает список обращений."""
+        """Печатает список обращений в виде таблицы."""
         if not tickets:
             print("\nОбращения по заданным условиям не найдены.")
             return
 
         print("\n" + "=" * 95)
-        print(f"{'ID':<4} | {'Статус':<15} | {'Категория':<12} | {'Отв. ID':<7} | {'Автор':<20} | {'Тема'}")
+        print(f"{'ID':<4} | {'Статус':<15} | {'Категория':<12} | "
+              f"{'Отв. ID':<7} | {'Автор':<20} | Тема")
         print("-" * 95)
         for t in tickets:
             assignee = str(t.assignee_id) if t.assignee_id is not None else "нет"
@@ -98,19 +102,26 @@ class ConsoleUI:
         print("=" * 95)
         print(f"Всего показано записей: {len(tickets)}")
 
+    @staticmethod
+    def _fmt_date(value) -> str:
+        if hasattr(value, "strftime"):
+            return value.strftime("%Y-%m-%d %H:%M")
+        return str(value)
+
     # ------------------------------------------------------------------
-    #  Пункты меню (действия)
+    #  Пункты меню
     # ------------------------------------------------------------------
     def _action_list_tickets(self) -> None:
-        """1. Просмотр списка обращений с фильтрацией."""
+        """1. Список обращений с фильтрами."""
         print("\n--- Просмотр обращений ---")
-        print("Фильтр по статусу (нажмите Enter, чтобы пропустить):")
+        print("Фильтр по статусу (Enter, чтобы пропустить):")
         status = self._input_choice("Выберите статус: ", STATUSES, allow_empty=True)
 
-        print("Фильтр по категории (нажмите Enter, чтобы пропустить):")
+        print("Фильтр по категории (Enter, чтобы пропустить):")
         category = self._input_choice("Выберите категорию: ", CATEGORIES, allow_empty=True)
 
-        print("Фильтр по ID сотрудника (0 — без ответственного, Enter — все):")
+        self._print_employees()
+        print("Фильтр по ID сотрудника (0 - без ответственного, Enter - все):")
         assignee_id = self._input_int("Введите ID сотрудника: ", allow_empty=True)
 
         tickets = self.service.list_tickets(
@@ -119,48 +130,35 @@ class ConsoleUI:
         self._print_tickets(tickets)
 
     def _action_show_ticket_details(self) -> None:
-        """2. Подробный просмотр одного обращения и комментариев к нему."""
+        """2. Просмотр одного обращения и комментариев."""
         print("\n--- Детали обращения ---")
         ticket_id = self._input_int("Введите ID обращения: ")
-        db = getattr(self.service, "db", None)
-        if db is None:
-            print("Ошибка: нет доступа к базе данных.")
-            return
+        db = self.service.db
 
         ticket = db.get_ticket(ticket_id)
-        created = (
-            ticket.created_at.strftime("%Y-%m-%d %H:%M")
-            if hasattr(ticket.created_at, "strftime")
-            else str(ticket.created_at)
-        )
         print("\n" + "-" * 60)
         print(f"Обращение #{ticket.id}")
         print(f"Автор:       {ticket.author}")
         print(f"Тема:        {ticket.subject}")
         print(f"Категория:   {ticket.category}")
         print(f"Статус:      {ticket.status}")
-        print(f"Ответств.ID: {ticket.assignee_id if ticket.assignee_id else 'не назначен'}")
-        print(f"Создано:     {created}")
+        print(f"Ответств.ID: "
+              f"{ticket.assignee_id if ticket.assignee_id is not None else 'не назначен'}")
+        print(f"Создано:     {self._fmt_date(ticket.created_at)}")
         print(f"Описание:\n  {ticket.description}")
         print("-" * 60)
 
-        if hasattr(db, "get_comments"):
-            comments = db.get_comments(ticket_id)
-            if comments:
-                print("Комментарии:")
-                for c in comments:
-                    emp_name = c.get("employee_name", f"Сотрудник #{c.get('employee_id')}")
-                    c_time = (
-                        c["created_at"].strftime("%Y-%m-%d %H:%M")
-                        if hasattr(c.get("created_at"), "strftime")
-                        else str(c.get("created_at", ""))
-                    )
-                    print(f"  [{c_time}] {emp_name}: {c['text']}")
-            else:
-                print("Комментариев пока нет.")
+        comments = db.get_comments(ticket_id)
+        if comments:
+            print("Комментарии:")
+            for c in comments:
+                name = c.get("employee_name") or f"Сотрудник #{c.get('employee_id')}"
+                print(f"  [{self._fmt_date(c.get('created_at'))}] {name}: {c['text']}")
+        else:
+            print("Комментариев пока нет.")
 
     def _action_create_ticket(self) -> None:
-        """3. Создание нового обращения."""
+        """3. Создание обращения."""
         print("\n--- Создание нового обращения ---")
         author = self._input_non_empty("Автор (email или имя клиента): ")
         subject = self._input_non_empty("Тема обращения: ")
@@ -172,7 +170,7 @@ class ConsoleUI:
         print(f"\nУспешно! Создано обращение с ID = {new_id} (статус: 'новое').")
 
     def _action_change_status(self) -> None:
-        """4. Смена статуса обращения."""
+        """4. Смена статуса."""
         print("\n--- Изменение статуса обращения ---")
         ticket_id = self._input_int("Введите ID обращения: ")
         print("Доступные статусы:")
@@ -182,7 +180,7 @@ class ConsoleUI:
         print(f"\nУспешно! Статус обращения #{ticket_id} изменён на '{new_status}'.")
 
     def _action_assign_employee(self) -> None:
-        """5. Назначение ответственного сотрудника."""
+        """5. Назначение ответственного."""
         print("\n--- Назначение ответственного ---")
         ticket_id = self._input_int("Введите ID обращения: ")
         self._print_employees()
@@ -192,7 +190,7 @@ class ConsoleUI:
         print(f"\nУспешно! Обращение #{ticket_id} назначено сотруднику ID {employee_id}.")
 
     def _action_add_comment(self) -> None:
-        """6. Добавление комментария к обращению."""
+        """6. Добавление комментария."""
         print("\n--- Добавление комментария ---")
         ticket_id = self._input_int("Введите ID обращения: ")
         self._print_employees()
@@ -206,8 +204,7 @@ class ConsoleUI:
         """7. Удаление обращения."""
         print("\n--- Удаление обращения ---")
         ticket_id = self._input_int("Введите ID обращения для удаления: ")
-        confirm = input(f"Вы уверены, что хотите удалить обращение #{ticket_id}? (д/н): ").strip().lower()
-        if confirm not in ("д", "да", "y", "yes"):
+        if not self._confirm(f"Удалить обращение #{ticket_id}? (д/н): "):
             print("Удаление отменено.")
             return
 
@@ -215,9 +212,9 @@ class ConsoleUI:
         print(f"\nУспешно! Обращение #{ticket_id} удалено.")
 
     def _action_import_file(self) -> None:
-        """8. Импорт обращений из CSV или JSON файла."""
+        """8. Импорт обращений из CSV или JSON."""
         print("\n--- Импорт обращений из файла (CSV / JSON) ---")
-        print("Примеры путей: data/tickets_sample.json или data/tickets_sample.csv")
+        print("Примеры: data/tickets_sample.json или data/tickets_sample.csv")
         path = self._input_non_empty("Введите путь к файлу: ")
 
         records = self.file_manager.read_tickets(path)
@@ -233,76 +230,84 @@ class ConsoleUI:
                     category=rec["category"],
                 )
                 imported += 1
-            except ValidationError as exc:
+            except (ValidationError, DatabaseError) as exc:
                 errors.append(f"Запись №{idx} ('{rec.get('subject', '')}'): {exc}")
-                print(f"\nИмпорт завершён. Успешно добавлено обращений: {imported} из {len(records)}.")
-                if errors:
-                    print("Не удалось загрузить следующие записи:")
-                for err in errors:
-                    print(f"  - {err}")
 
-                def _action_stats_and_report(self) -> None:
-                    """9. Просмотр статистики и сохранение отчёта в папку reports/."""
+        print(f"\nИмпорт завершён. Добавлено обращений: {imported} из {len(records)}.")
+        if errors:
+            print("Не удалось загрузить следующие записи:")
+            for err in errors:
+                print(f"  - {err}")
 
-                print("\n--- Статистика по статусам ---")
-                stats = self.service.status_stats()
-                total = 0
-                for status, count in stats.items():
-                    print(f"  {status:<16}: {count}")
-                total += count
-                print(f"  {'ВСЕГО':<16}: {total}")
-                save = input("\nСохранить отчёт в файл? (д/н): ").strip().lower()
-                if save in ("д", "да", "y", "yes"):
-                    raw_path = input(
-                        "Введите имя файла (Enter для 'reports/status_report.txt', можно указать .json): "
-                    ).strip()
-                saved_path = self.file_manager.save_report(
-                    stats, raw_path or "reports/status_report.txt"
-                )
-                print(f"Отчёт успешно сохранён: {saved_path}")
+    def _action_stats_and_report(self) -> None:
+        """9. Статистика по статусам и сохранение отчёта."""
+        print("\n--- Статистика по статусам ---")
+        stats = self.service.status_stats()
+        total = 0
+        for status, count in stats.items():
+            print(f"  {status:<16}: {count}")
+            total += count
+        print(f"  {'ВСЕГО':<16}: {total}")
 
-                # ------------------------------------------------------------------
-                #  Главный цикл программы
-                # ------------------------------------------------------------------
-                def run(self) -> None:
-                    """Запускает главное меню приложения."""
+        if self._confirm("\nСохранить отчёт в файл? (д/н): "):
+            raw_path = input(
+                "Имя файла (Enter - 'reports/status_report.txt', можно .json): "
+            ).strip()
+            saved_path = self.file_manager.save_report(
+                stats, raw_path or "reports/status_report.txt"
+            )
+            print(f"Отчёт успешно сохранён: {saved_path}")
 
-                actions = {
-                    "1": ("Список обращений (с фильтрами)", self._action_list_tickets),
-                    "2": ("Просмотреть обращение и комментарии", self._action_show_ticket_details),
-                    "3": ("Создать новое обращение", self._action_create_ticket),
-                    "4": ("Изменить статус обращения", self._action_change_status),
-                    "5": ("Назначить ответственного сотрудника", self._action_assign_employee),
-                    "6": ("Добавить комментарий к обращению", self._action_add_comment),
-                    "7": ("Удалить обращение", self._action_delete_ticket),
-                    "8": ("Импортировать обращения из файла (CSV/JSON)", self._action_import_file),
-                    "9": ("Статистика и выгрузка отчёта", self._action_stats_and_report),
-                }
-                print("\nДобро пожаловать в систему службы поддержки Love of Cooking!")
-                while True:
-                    print("\n================ ГЛАВНОЕ МЕНЮ ================")
-                for key, (title, _) in actions.items():
-                    print(f"  {key}. {title}")
-                print("  0. Выход")
-                print("==============================================")
+    # ------------------------------------------------------------------
+    #  Главный цикл программы
+    # ------------------------------------------------------------------
+    def run(self) -> None:
+        """Запускает главное меню приложения."""
+        actions = {
+            "1": ("Список обращений (с фильтрами)", self._action_list_tickets),
+            "2": ("Просмотреть обращение и комментарии", self._action_show_ticket_details),
+            "3": ("Создать новое обращение", self._action_create_ticket),
+            "4": ("Изменить статус обращения", self._action_change_status),
+            "5": ("Назначить ответственного сотрудника", self._action_assign_employee),
+            "6": ("Добавить комментарий к обращению", self._action_add_comment),
+            "7": ("Удалить обращение", self._action_delete_ticket),
+            "8": ("Импортировать обращения из файла (CSV/JSON)", self._action_import_file),
+            "9": ("Статистика и выгрузка отчёта", self._action_stats_and_report),
+        }
+
+        print("\nДобро пожаловать в систему службы поддержки Love of Cooking!")
+        while True:
+            print("\n================ ГЛАВНОЕ МЕНЮ ================")
+            for key, (title, _) in actions.items():
+                print(f"  {key}. {title}")
+            print("  0. Выход")
+            print("==============================================")
+
+            try:
                 choice = input("Выберите пункт меню: ").strip()
-                if choice == "0":
-                    print("Завершение работы. До свидания!")
+            except (KeyboardInterrupt, EOFError):
+                print("\nЗавершение работы. До свидания!")
                 break
-                action_entry = actions.get(choice)
-                if action_entry is None:
-                    print("Ошибка: нет такого пункта меню. Введите цифру от 0 до 9.")
+
+            if choice == "0":
+                print("Завершение работы. До свидания!")
+                break
+
+            action_entry = actions.get(choice)
+            if action_entry is None:
+                print("Ошибка: нет такого пункта меню. Введите цифру от 0 до 9.")
                 continue
-                _, handler = action_entry
-                try:
-                    handler()
-                except ValidationError as exc:
-                        print(f"\n[Ошибка проверки данных]: {exc}")
-                except RecordNotFoundError as exc:
-                    print(f"\n[Запись не найдена]: {exc}")
-                except FileFormatError as exc:
-                    print(f"\n[Ошибка файла]: {exc}")
-                except DatabaseError as exc:
-                    print(f"\n[Ошибка базы данных]: {exc}")
-                except KeyboardInterrupt:
-                    print("\nОперация прервана пользователем.")
+
+            _, handler = action_entry
+            try:
+                handler()
+            except ValidationError as exc:
+                print(f"\n[Ошибка проверки данных]: {exc}")
+            except RecordNotFoundError as exc:
+                print(f"\n[Запись не найдена]: {exc}")
+            except FileFormatError as exc:
+                print(f"\n[Ошибка файла]: {exc}")
+            except DatabaseError as exc:
+                print(f"\n[Ошибка базы данных]: {exc}")
+            except KeyboardInterrupt:
+                print("\nОперация прервана пользователем.")
